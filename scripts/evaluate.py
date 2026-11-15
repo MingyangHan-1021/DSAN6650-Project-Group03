@@ -64,11 +64,22 @@ def evaluate(policy, algo, config, train_seed=-1, seeds=EVAL_SEEDS):
 
 
 def save(df, algo, config, out_dir="results/csv"):
-    """Save to results/csv/{algo}_{config}.csv and return the path."""
+    """Save to results/csv/{algo}_{config}.csv and return the path.
+    Rows from other train seeds already in the file are kept; rows with the
+    same train seed are replaced."""
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, f"{algo}_{config}.csv")
+    if os.path.exists(path):
+        old = pd.read_csv(path)
+        old = old[~old["train_seed"].isin(df["train_seed"].unique())]
+        df = pd.concat([old, df], ignore_index=True)
     df.to_csv(path, index=False)
     return path
+
+
+def obs_mask_policy(fn):
+    """Adapt a policy(obs, mask) function to the policy(env) interface used by evaluate()."""
+    return lambda env: fn(env.last_obs, env.action_masks())
 
 
 def make_random_policy(seed=0):
