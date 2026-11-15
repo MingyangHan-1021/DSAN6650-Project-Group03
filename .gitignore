@@ -7,3 +7,7 @@ runs/
 checkpoints/
 website-source/.quarto/
 results/logs/
+
+.venv/
+
+
