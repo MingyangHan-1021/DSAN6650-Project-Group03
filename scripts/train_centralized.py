@@ -17,7 +17,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from restaurant_env import CentralizedKitchenEnv  # noqa: E402
-from scripts.evaluate import evaluate  # noqa: E402
+from scripts.evaluate import evaluate, obs_mask_policy, save  # noqa: E402
 
 
 def main() -> None:
@@ -42,6 +42,7 @@ def main() -> None:
     eval_seeds = [int(s) for s in hp["eval_seeds"]]
     if not eval_seeds:
         raise ValueError("eval_seeds must contain at least one seed")
+    config_name = Path(args.config).stem      # configs/env/medium.yaml -> "medium"
 
     class KitchenEvalCallback(BaseCallback):
         def __init__(self):
@@ -51,17 +52,16 @@ def main() -> None:
         def _on_step(self) -> bool:
             if self.num_timesteps % int(hp["eval_freq"]):
                 return True
-            rows = evaluate(
-                lambda obs, mask: self.model.predict(
+            df = evaluate(
+                obs_mask_policy(lambda obs, mask: self.model.predict(
                     obs, action_masks=mask, deterministic=True
-                )[0],
-                args.config, "maskppo", args.seed, eval_seeds,
+                )[0]),
+                "maskppo", config_name, args.seed, seeds=eval_seeds,
             )
-            mean_reward = float(np.mean([r["total_reward"] for r in rows]))
+            mean_reward = float(df["total_reward"].mean())
             self.logger.record("eval/mean_reward", mean_reward)
-            self.logger.record("eval/mean_orders_completed", float(np.mean(
-                [r["orders_completed"] for r in rows]
-            )))
+            self.logger.record("eval/mean_orders_completed",
+                               float(df["orders_completed"].mean()))
             print(f"step {self.num_timesteps}: eval reward {mean_reward:.2f}")
             if mean_reward > self.best_reward:
                 self.best_reward = mean_reward
@@ -89,12 +89,14 @@ def main() -> None:
         if not model_path.with_suffix(".zip").exists():
             model.save(str(model_path))
         best = MaskablePPO.load(str(model_path), env=env)
-        rows = evaluate(
-            lambda obs, mask: best.predict(obs, action_masks=mask, deterministic=True)[0],
-            args.config, "maskppo", args.seed, eval_seeds,
+        df = evaluate(
+            obs_mask_policy(lambda obs, mask: best.predict(
+                obs, action_masks=mask, deterministic=True)[0]),
+            "maskppo", config_name, args.seed,          # test seeds 0-19
         )
-        print(f"best model: {model_path}.zip | mean eval reward: "
-              f"{np.mean([r['total_reward'] for r in rows]):.2f}")
+        path = save(df, "maskppo", config_name)
+        print(f"best model: {model_path}.zip | mean test reward: "
+              f"{df['total_reward'].mean():.2f} | saved {path}")
     finally:
         env.close()
 

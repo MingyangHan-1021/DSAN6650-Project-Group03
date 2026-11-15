@@ -22,7 +22,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from restaurant_env import CentralizedKitchenEnv  # noqa: E402
-from scripts.evaluate import evaluate  # noqa: E402
+from scripts.evaluate import evaluate, obs_mask_policy, save  # noqa: E402
 
 
 def joint_mask(action_masks: np.ndarray, n: int) -> np.ndarray:
@@ -88,6 +88,7 @@ def main() -> None:
     eval_seeds = [int(s) for s in hp["eval_seeds"]]
     if not eval_seeds:
         raise ValueError("eval_seeds must contain at least one seed")
+    config_name = Path(args.config).stem      # configs/env/medium.yaml -> "medium"
     name = f"ddqn_{Path(args.config).stem}_seed{args.seed}"
     model_path = Path("models") / f"{name}.pt"
     run_dir = Path("runs") / name
@@ -200,8 +201,9 @@ def main() -> None:
                     episode_reward = 0.0
 
                 if step % int(hp["eval_freq"]) == 0:
-                    rows = evaluate(policy, args.config, "ddqn", args.seed, eval_seeds)
-                    mean_reward = float(np.mean([row["total_reward"] for row in rows]))
+                    df = evaluate(obs_mask_policy(policy), "ddqn", config_name,
+                                  args.seed, seeds=eval_seeds)
+                    mean_reward = float(df["total_reward"].mean())
                     writer.writerow({"step": step, "episode": episode_count,
                                      "td_loss": last_loss, "epsilon": epsilon,
                                      "eval_mean_reward": mean_reward})
@@ -215,9 +217,10 @@ def main() -> None:
             save_model()
         checkpoint = torch.load(model_path, map_location=device, weights_only=True)
         online.load_state_dict(checkpoint["state_dict"])
-        rows = evaluate(policy, args.config, "ddqn", args.seed, eval_seeds)
-        print(f"best model: {model_path} | mean eval reward: "
-              f"{np.mean([row['total_reward'] for row in rows]):.2f}")
+        df = evaluate(obs_mask_policy(policy), "ddqn", config_name, args.seed)  # test seeds 0-19
+        path = save(df, "ddqn", config_name)
+        print(f"best model: {model_path} | mean test reward: "
+              f"{df['total_reward'].mean():.2f} | saved {path}")
     finally:
         env.close()
 
