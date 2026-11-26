@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooperative Kitchen Replay</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e1d9;
+    --floor: #efece4; --tile: #ffffff; --tile-line: #d9d5ca;
+    --chef: #257de0; --asst: #f47230;
+    --good: #0f8a3a; --warn: #c98a00; --bad: #d23b3b;
+    --k-dispenser: #e9f4e6; --k-counter: #f3f1ec; --k-board: #f6ecdc; --k-heat: #fbe7dc;
+    --k-plates: #e4eef9; --k-trash: #ececec; --k-pass: #fbf0cf;
+    --zone-chef: rgba(37,125,224,.07); --zone-asst: rgba(244,114,48,.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --panel: #201f1c; --ink: #efede6; --muted: #a29f96; --line: #34322d;
+      --floor: #1b1a17; --tile: #262521; --tile-line: #3b3933;
+      --chef: #4f9bf0; --asst: #f5884f;
+      --good: #3dbb69; --warn: #e0a72a; --bad: #ef6060;
+      --k-dispenser: #1f2b1d; --k-counter: #2a2925; --k-board: #2f2920; --k-heat: #33241d;
+      --k-plates: #1d2733; --k-trash: #2a2a2a; --k-pass: #332c17;
+      --zone-chef: rgba(79,155,240,.09); --zone-asst: rgba(245,136,79,.09);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { max-width: 1280px; margin: 0 auto; padding: 24px 16px 8px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); max-width: 820px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 8px 16px 32px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+              background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  select, button { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+                   border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--muted); }
+  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); min-width: 72px; }
+  .speed button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .speed { display: inline-flex; gap: 4px; }
+  .scrub { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-width: 200px; }
+  input[type=range] { flex: 1; accent-color: var(--ink); }
+  .clock { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-top: 16px; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  #kitchen { width: 100%; height: auto; display: block; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 8px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 12px; }
+
+  .orders { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+  .order { background: var(--bg); border-radius: 8px; padding: 6px 8px; }
+  .order .row { display: flex; justify-content: space-between; gap: 8px; }
+  .order .left { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; }
+  .empty { color: var(--muted); font-style: italic; }
+
+  .events { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; }
+  .events li { padding: 3px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 8px; }
+  .events .t { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 34px; }
+  .events .good { color: var(--good); } .events .bad { color: var(--bad); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: var(--bg); }
+  tbody tr.on { background: var(--bg); font-weight: 600; }
+  .section { margin-top: 16px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+  /* SVG */
+  .tile { fill: var(--tile); stroke: var(--tile-line); stroke-width: 1.5; }
+  .lbl { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+  .ico { font-size: 30px; text-anchor: middle; dominant-baseline: central; }
+  .small-ico { font-size: 18px; text-anchor: middle; dominant-baseline: central; }
+  .count { fill: var(--ink); font-size: 13px; font-weight: 700; text-anchor: middle; }
+  .agent { transition: transform var(--dur, 250ms) linear; }
+  .agent-label { fill: #fff; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .held { font-size: 18px; dominant-baseline: central; paint-order: stroke;
+          stroke: var(--floor); stroke-width: 7px; stroke-linejoin: round; }
+  .working { animation: pulse .8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .burnt { animation: blink .6s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { .agent { transition: none; } .working, .burnt { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cooperative Kitchen Replay</h1>
+  <p>Two agents, a <b style="color:var(--chef)">chef</b> and an <b style="color:var(--asst)">assistant</b>,
+     share one kitchen and work together to fill orders. Each replay is one recorded episode of a policy
+     on the same order stream, so you can compare how the policies behave.</p>
+</header>
+
+<main>
+  <div class="controls">
+    <select id="replay" aria-label="Replay"></select>
+    <button class="primary" id="play">Play</button>
+    <button id="back" title="Step back (←)">◀</button>
+    <button id="fwd" title="Step forward (→)">▶</button>
+    <span class="speed" id="speed">
+      <button data-s="1">1×</button><button data-s="2" class="on">2×</button>
+      <button data-s="4">4×</button><button data-s="8">8×</button>
+    </span>
+    <span class="scrub"><input type="range" id="scrub" min="0" max="300" value="0" aria-label="Time step">
+      <span class="clock" id="clock">t = 0 / 300</span></span>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <svg id="kitchen" role="img" aria-label="Kitchen top view"></svg>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--chef)"></span>chef</span>
+        <span><span class="dot" style="background:var(--asst)"></span>assistant</span>
+        <span>dashed line = walking to a station · pulsing = working</span>
+        <span>✂ chopped · 🔥 fried · ♨ boiled</span>
+        <span id="zone-note"></span>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Score</h2>
+        <div class="stats">
+          <div class="stat"><b id="s-done">0</b><span>completed</span></div>
+          <div class="stat"><b id="s-exp">0</b><span>expired</span></div>
+          <div class="stat"><b id="s-rev">0</b><span>revenue</span></div>
+          <div class="stat"><b id="s-rew">0</b><span>reward</span></div>
+          <div class="stat"><b id="s-hand">0</b><span>handoffs</span></div>
+          <div class="stat"><b id="s-burn">0</b><span>burnt</span></div>
+        </div>
+      </div>
+      <div class="card section">
+        <h2>Open orders</h2>
+        <div class="orders" id="orders"></div>
+      </div>
+      <div class="card section">
+        <h2>Events</h2>
+        <ul class="events" id="events"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>All replays</h2>
+    <table>
+      <thead><tr><th>Policy</th><th>Config</th><th>Seed</th><th>Completed</th><th>Expired</th>
+                 <th>Revenue</th><th>Reward</th><th>Handoffs</th></tr></thead>
+      <tbody id="table"></tbody>
+    </table>
+    <p class="note">One recorded episode per policy, so these numbers are examples. The averages over 20 test
+      seeds are in the project repository (results/csv/summary.csv).</p>
+  </div>
+</main>
+
+<script>
+const ICON = { lettuce: "🥬", tomato: "🍅", beef: "🥩", bun: "🍞", noodles: "🍜", dough: "🫓",
+               cheese: "🧀", tomato_soup: "🥣", pizza: "🍕" };
+const STATE = { chopped: "✂", fried: "🔥", boiled: "♨" };
+const KIND = { cutting_board: "🔪", pan: "🍳", pot: "🍲", oven: "🔥", plate_rack: "🍽️",
+               sink: "🚰", trash: "🗑️", pass: "🛎️", counter: "" };
+const FILL = { dispenser: "--k-dispenser", counter: "--k-counter", cutting_board: "--k-board",
+               pan: "--k-heat", pot: "--k-heat", oven: "--k-heat", plate_rack: "--k-plates",
+               sink: "--k-plates", trash: "--k-trash", pass: "--k-pass" };
+const CELL = 112, TILE = 92, PAD = 16;
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+
+let replay = null, index = [], t = 0, playing = false, speed = 2, timer = null;
+
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function compIcon(comp) {
+  const [ing, state] = comp.split(":");
+  return (ICON[ing] || "•") + (STATE[state] || "");
+}
+function itemIcon(it) {
+  if (!it) return "";
+  if (it.type === "food") return compIcon(it.comp);
+  return "🍽️" + (it.comps.length ? "[" + it.comps.map(compIcon).join("") + "]" : "");
+}
+function cx(x) { return PAD + x * CELL + CELL / 2; }
+function cy(y) { return PAD + y * CELL + CELL / 2; }
+
+// ---------------------------------------------------------------- static kitchen
+let layers = {};
+function buildKitchen(meta) {
+  const svg = $("kitchen");
+  svg.innerHTML = "";
+  const L = meta.layout;
+  const W = PAD * 2 + L.width * CELL, H = PAD * 2 + L.height * CELL;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  el("rect", { x: 0, y: 0, width: W, height: H, rx: 14, fill: "var(--floor)" }, svg);
+
+  // zones of the split kitchen
+  const split = L.stations.some(s => !(s.zone[0] && s.zone[1]));
+  $("zone-note").textContent = split ? "tinted tiles = only usable by the chef (blue) / assistant (orange)" : "";
+
+  layers.tiles = el("g", {}, svg);
+  layers.dyn = el("g", {}, svg);
+  layers.paths = el("g", {}, svg);
+  layers.agents = el("g", {}, svg);
+
+  L.stations.forEach((s, i) => {
+    const g = el("g", {}, layers.tiles);
+    const x = cx(s.x) - TILE / 2, y = cy(s.y) - TILE / 2;
+    el("rect", { x, y, width: TILE, height: TILE, rx: 12, class: "tile",
+                 style: `fill: var(${FILL[s.kind]})` }, g);
+    if (split && s.zone[0] !== s.zone[1]) {
+      el("rect", { x, y, width: TILE, height: TILE, rx: 12,
+                   fill: s.zone[0] ? "var(--zone-chef)" : "var(--zone-asst)",
+                   stroke: s.zone[0] ? "var(--chef)" : "var(--asst)", "stroke-opacity": .35,
+                   "stroke-width": 2 }, g);
+    }
+    const icon = s.kind === "dispenser" ? (ICON[s.ingredient] || "") : KIND[s.kind];
+    if (icon) el("text", { x: cx(s.x), y: cy(s.y) - 14, class: "ico" }, g).textContent = icon;
+    el("text", { x: cx(s.x), y: cy(s.y) + TILE / 2 - 8, class: "lbl" }, g).textContent =
+      s.name.replace("_bin", "").replace("_", " ");
+  });
+
+  layers.agentNodes = [0, 1].map(a => {
+    const g = el("g", { class: "agent" }, layers.agents);
+    el("circle", { r: 22, cx: 0, cy: 0, fill: a === 0 ? "var(--chef)" : "var(--asst)",
+                   stroke: "var(--panel)", "stroke-width": 3 }, g);
+    const ring = el("circle", { r: 28, cx: 0, cy: 0, fill: "none",
+                                stroke: a === 0 ? "var(--chef)" : "var(--asst)", "stroke-width": 3,
+                                opacity: 0 }, g);
+    el("text", { x: 0, y: 0, class: "agent-label" }, g).textContent = a === 0 ? "C" : "A";
+    const bub = el("g", {}, g);
+    // What the agent holds: plain text with a halo (no box, so emoji widths never matter)
+    const txt = el("text", { x: a === 0 ? -30 : 30, y: 0, class: "held",
+                             "text-anchor": a === 0 ? "end" : "start" }, bub);
+    const rect = null;
+    return { g, ring, bub, rect, txt };
+  });
+}
+
+// ---------------------------------------------------------------- per-frame drawing
+// Agents stand in the aisle next to a station: below the tiles of rows 0 and 2, above row 4.
+// The offset is interpolated on y, so a walking agent moves smoothly between aisles.
+const AISLE = 0.62;
+function aisleY(y) { return y <= 2 ? y + AISLE : y - AISLE * (y - 2); }
+function agentXY(a, x, y) { return [cx(x) + (a === 0 ? -22 : 22), PAD + aisleY(y) * CELL + CELL / 2]; }
+
+function draw() {
+  if (!replay) return;
+  const f = replay.frames[t], meta = replay.meta, L = meta.layout;
+  document.documentElement.style.setProperty("--dur", `${Math.round(250 / speed)}ms`);
+  layers.dyn.innerHTML = "";
+  layers.paths.innerHTML = "";
+
+  // counters
+  for (const [sid, it] of Object.entries(f.counters)) {
+    if (!it) continue;
+    const s = L.stations[sid];
+    el("text", { x: cx(s.x), y: cy(s.y) - 10, class: "small-ico" }, layers.dyn).textContent = itemIcon(it);
+  }
+  // cookers
+  for (const [sid, c] of Object.entries(f.cookers)) {
+    const s = L.stations[sid];
+    const x0 = cx(s.x) - TILE / 2 + 10, w = TILE - 20, y0 = cy(s.y) + 14;
+    if (c.status === "empty") continue;
+    const shown = c.status === "done" || c.status === "burnt" ? [c.output] : c.comps;
+    el("text", { x: cx(s.x), y: cy(s.y) - 14 + 26, class: "small-ico" }, layers.dyn)
+      .textContent = shown.map(compIcon).join("");
+    if (c.status === "cooking" || c.status === "done") {
+      el("rect", { x: x0, y: y0 + 10, width: w, height: 6, rx: 3, fill: "var(--line)" }, layers.dyn);
+      const color = c.status === "cooking" ? "var(--warn)" : (c.progress > .6 ? "var(--bad)" : "var(--good)");
+      el("rect", { x: x0, y: y0 + 10, width: Math.max(2, w * c.progress), height: 6, rx: 3, fill: color }, layers.dyn);
+    }
+    if (c.status === "done") {
+      el("text", { x: cx(s.x) + TILE / 2 - 14, y: cy(s.y) - TILE / 2 + 14, class: "small-ico" }, layers.dyn)
+        .textContent = "✅";
+    }
+    if (c.status === "burnt") {
+      el("rect", { x: cx(s.x) - TILE / 2, y: cy(s.y) - TILE / 2, width: TILE, height: TILE, rx: 12,
+                   fill: "none", stroke: "var(--bad)", "stroke-width": 3, class: "burnt" }, layers.dyn);
+      el("text", { x: cx(s.x) + TILE / 2 - 14, y: cy(s.y) - TILE / 2 + 14, class: "small-ico" }, layers.dyn)
+        .textContent = "⚠️";
+    }
+  }
+  // plates and sink
+  L.stations.forEach(s => {
+    let n = null;
+    if (s.kind === "plate_rack") n = f.plates.clean;
+    if (s.kind === "sink") n = f.plates.dirty;
+    if (n === null) return;
+    el("text", { x: cx(s.x), y: cy(s.y) + 20, class: "count",
+                 fill: n === 0 && s.kind === "plate_rack" ? "var(--bad)" : null }, layers.dyn)
+      .textContent = s.kind === "plate_rack" ? `${n} clean` : `${n} dirty`;
+  });
+
+  // agents
+  f.agents.forEach((ag, a) => {
+    const node = layers.agentNodes[a];
+    const [x, y] = agentXY(a, ag.x, ag.y);
+    node.g.style.transform = `translate(${x}px, ${y}px)`;
+    node.ring.setAttribute("opacity", ag.working ? 1 : 0);
+    node.ring.setAttribute("class", ag.working ? "working" : "");
+    const icon = itemIcon(ag.holding);
+    node.bub.style.display = icon ? "" : "none";
+    node.txt.textContent = icon;
+    if (ag.target !== null && !ag.working) {
+      const s = L.stations[ag.target];
+      const [tx, ty] = agentXY(a, s.x, s.y);
+      el("line", { x1: x, y1: y, x2: tx, y2: ty,
+                   stroke: a === 0 ? "var(--chef)" : "var(--asst)", "stroke-width": 2,
+                   "stroke-dasharray": "5 5", opacity: .7 }, layers.paths);
+    }
+  });
+
+  // side panel
+  const st = f.stats;
+  $("s-done").textContent = `${st.completed}/${st.arrived}`;
+  $("s-exp").textContent = st.expired;
+  $("s-rev").textContent = st.revenue.toFixed(0);
+  $("s-rew").textContent = st.reward.toFixed(1);
+  $("s-hand").textContent = st.handoffs;
+  $("s-burn").textContent = st.burnt;
+  $("clock").textContent = `t = ${f.t} / ${meta.episode_length}`;
+  $("scrub").value = t;
+
+  const orders = $("orders");
+  orders.innerHTML = f.orders.length ? "" : '<div class="empty">No open orders</div>';
+  for (const o of f.orders) {
+    const color = o.frac > .5 ? "var(--good)" : o.frac > .2 ? "var(--warn)" : "var(--bad)";
+    const div = document.createElement("div");
+    div.className = "order";
+    div.innerHTML = `<div class="row"><span>#${o.id} ${o.dishes.join(", ")}</span>
+      <span class="left">${o.left} left</span></div>
+      <div class="bar"><i style="width:${Math.min(100, o.frac * 100)}%;background:${color}"></i></div>`;
+    orders.appendChild(div);
+  }
+
+  const evs = [];
+  for (let k = t; k >= 0 && evs.length < 14; k--) {
+    for (const e of [...replay.frames[k].events].reverse()) {
+      if (evs.length < 14) evs.push({ t: replay.frames[k].t, ...e });
+    }
+  }
+  $("events").innerHTML = evs.map(e =>
+    `<li><span class="t">${e.t}</span><span class="${e.level}">${e.text}</span></li>`).join("");
+}
+
+// ---------------------------------------------------------------- playback
+function setT(v) { t = Math.max(0, Math.min(replay.frames.length - 1, v)); draw(); }
+function tick() {
+  if (t >= replay.frames.length - 1) { pause(); return; }
+  setT(t + 1);
+}
+function play() {
+  if (t >= replay.frames.length - 1) setT(0);
+  playing = true; $("play").textContent = "Pause";
+  clearInterval(timer); timer = setInterval(tick, 250 / speed);
+}
+function pause() { playing = false; $("play").textContent = "Play"; clearInterval(timer); }
+
+$("play").onclick = () => (playing ? pause() : play());
+$("back").onclick = () => { pause(); setT(t - 1); };
+$("fwd").onclick = () => { pause(); setT(t + 1); };
+$("scrub").oninput = (e) => { pause(); setT(+e.target.value); };
+document.querySelectorAll("#speed button").forEach(b => b.onclick = () => {
+  speed = +b.dataset.s;
+  document.querySelectorAll("#speed button").forEach(x => x.classList.toggle("on", x === b));
+  if (playing) play();
+});
+document.addEventListener("keydown", (e) => {
+  if (!replay || e.target.tagName === "SELECT") return;
+  if (e.key === " ") { e.preventDefault(); playing ? pause() : play(); }
+  if (e.key === "ArrowRight") { pause(); setT(t + 1); }
+  if (e.key === "ArrowLeft") { pause(); setT(t - 1); }
+});
+
+async function load(file) {
+  pause();
+  const res = await fetch(file);
+  replay = await res.json();
+  buildKitchen(replay.meta);
+  $("scrub").max = replay.frames.length - 1;
+  $("replay").value = file;
+  document.querySelectorAll("#table tr").forEach(r => r.classList.toggle("on", r.dataset.file === file));
+  try { localStorage.setItem("kitchen-replay", file); } catch (_) {}
+  setT(0);
+}
+
+async function init() {
+  try {
+    index = await (await fetch("replays/index.json")).json();
+  } catch (e) {
+    document.querySelector("main").innerHTML = `<div class="card"><b>Could not load replays/index.json.</b>
+      <p>Browsers block loading files from a page opened directly from disk. Serve the folder instead:
+      <code>python -m http.server -d docs</code> and open <code>http://localhost:8000</code>.</p></div>`;
+    return;
+  }
+  const sel = $("replay");
+  const groups = {};
+  for (const r of index) (groups[r.config] ||= []).push(r);
+  for (const [config, list] of Object.entries(groups)) {
+    const og = document.createElement("optgroup");
+    og.label = config;
+    for (const r of list) {
+      const o = document.createElement("option");
+      o.value = r.file;
+      o.textContent = `${r.label} · ${r.config} · seed ${r.seed}`;
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
+  sel.onchange = () => load(sel.value);
+  $("table").innerHTML = index.map(r => `<tr data-file="${r.file}"><td>${r.label}</td><td>${r.config}</td>
+    <td>${r.seed}</td><td>${r.final.completed}/${r.final.arrived}</td><td>${r.final.expired}</td>
+    <td>${r.final.revenue.toFixed(0)}</td><td>${r.final.reward.toFixed(1)}</td><td>${r.final.handoffs}</td></tr>`).join("");
+  document.querySelectorAll("#table tr").forEach(r => r.onclick = () => load(r.dataset.file));
+  let start = index[0].file;
+  try { const saved = localStorage.getItem("kitchen-replay"); if (index.some(r => r.file === saved)) start = saved; } catch (_) {}
+  await load(start);
+}
+init();
+</script>
+</body>
+</html>

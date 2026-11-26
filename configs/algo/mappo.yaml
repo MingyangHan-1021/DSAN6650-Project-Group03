@@ -1,0 +1,19 @@
+# Longer training for MAPPO (scripts/train_marl.py --algo mappo --name mappo_long).
+# Same as mappo.yaml except 5M steps and a larger entropy bonus for more exploration.
+# Anything missing falls back to DEFAULTS in train_marl.py.
+total_timesteps: 5000000    # 2.5x the main runs
+num_envs: 8                 # parallel environments
+n_steps: 128                # steps per environment per rollout (8 x 128 = 1024 per update)
+learning_rate: 3.0e-4
+anneal_lr: true             # decay the learning rate linearly to 0
+gamma: 0.99
+gae_lambda: 0.95
+n_epochs: 4                 # PPO epochs per update
+n_minibatches: 4
+clip_range: 0.2
+ent_coef: 0.02              # 2x the main runs: explore more dishes
+vf_coef: 0.5
+max_grad_norm: 0.5
+hidden_size: 256            # two hidden layers of this size, for both actor and critic
+eval_every: 10              # validate every 10 updates and keep the best model
+val_seeds: [1000, 1001, 1002, 1003, 1004]   # validation seeds (test seeds are 0-19)

@@ -1,0 +1,162 @@
+[
+ {
+  "file": "replays/random_medium_seed0.json",
+  "policy": "random",
+  "label": "Random",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 0,
+   "expired": 11,
+   "arrived": 17,
+   "revenue": 0.0,
+   "reward": -12.4,
+   "handoffs": 1,
+   "burnt": 1
+  }
+ },
+ {
+  "file": "replays/ddqn_medium_seed0.json",
+  "policy": "ddqn",
+  "label": "Double DQN",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 5,
+   "expired": 8,
+   "arrived": 17,
+   "revenue": 107.5,
+   "reward": 6.6,
+   "handoffs": 10,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/maskppo_medium_seed0.json",
+  "policy": "maskppo",
+  "label": "MaskablePPO",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 5,
+   "expired": 7,
+   "arrived": 17,
+   "revenue": 99.14,
+   "reward": 6.66,
+   "handoffs": 5,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/ippo_medium_seed0.json",
+  "policy": "ippo",
+  "label": "IPPO",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 5,
+   "expired": 8,
+   "arrived": 17,
+   "revenue": 103.6,
+   "reward": 7.36,
+   "handoffs": 20,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/mappo_medium_seed0.json",
+  "policy": "mappo",
+  "label": "MAPPO",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 5,
+   "expired": 8,
+   "arrived": 17,
+   "revenue": 95.27,
+   "reward": 4.83,
+   "handoffs": 26,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/ippo_long_medium_seed0.json",
+  "policy": "ippo_long",
+  "label": "IPPO (5M)",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 8,
+   "expired": 6,
+   "arrived": 17,
+   "revenue": 157.15,
+   "reward": 15.71,
+   "handoffs": 20,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/mappo_long_medium_seed0.json",
+  "policy": "mappo_long",
+  "label": "MAPPO (5M)",
+  "config": "medium",
+  "seed": 0,
+  "final": {
+   "completed": 5,
+   "expired": 8,
+   "arrived": 17,
+   "revenue": 95.68,
+   "reward": 4.92,
+   "handoffs": 18,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/random_hard_seed0.json",
+  "policy": "random",
+  "label": "Random",
+  "config": "hard",
+  "seed": 0,
+  "final": {
+   "completed": 0,
+   "expired": 17,
+   "arrived": 23,
+   "revenue": 0.0,
+   "reward": -18.3,
+   "handoffs": 19,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/ippo_hard_seed0.json",
+  "policy": "ippo",
+  "label": "IPPO",
+  "config": "hard",
+  "seed": 0,
+  "final": {
+   "completed": 5,
+   "expired": 14,
+   "arrived": 23,
+   "revenue": 121.4,
+   "reward": 3.99,
+   "handoffs": 33,
+   "burnt": 0
+  }
+ },
+ {
+  "file": "replays/mappo_hard_seed0.json",
+  "policy": "mappo",
+  "label": "MAPPO",
+  "config": "hard",
+  "seed": 0,
+  "final": {
+   "completed": 1,
+   "expired": 16,
+   "arrived": 23,
+   "revenue": 42.0,
+   "reward": -9.25,
+   "handoffs": 10,
+   "burnt": 0
+  }
+ }
+]
