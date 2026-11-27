@@ -2,7 +2,7 @@
 
 Two agents, a **chef** and an **assistant**, share one kitchen and work together to fill orders: take ingredients from the bins, chop, fry, boil or bake them, plate them, and hand the dishes in at the pass. They share a single team reward and have to divide the work around shared tools, counters and plates.
 
-The project compares hand-written baselines, centralized RL (one policy controls both agents) and multi-agent RL (each agent acts on its own observation) on three difficulty levels. An interactive replay website shows recorded episodes of every policy: see [Replay website](#replay-website).
+The project compares hand-written baselines, centralized RL (one policy controls both agents) and multi-agent RL (each agent acts on its own observation) on three difficulty levels. **Replay website: <https://mingyanghan-1021.github.io/DSAN6650-Project-Group03/>**, an interactive animation of recorded episodes of every policy (see [Replay website](#replay-website)).
 
 ## Installation
 
@@ -170,7 +170,9 @@ python scripts/plot_results.py           # figures and summary tables
 
 ## Replay website
 
-`docs/` is a static website (served by GitHub Pages) that animates recorded episodes: the kitchen from above, the two agents walking between stations, what they hold, what is on the counters and in the cookers (with burn warnings), the open orders, the score and an event log. It has play / pause, step, 1×–8× speed and a time slider, and a table of all replays to switch between policies.
+Live at **<https://mingyanghan-1021.github.io/DSAN6650-Project-Group03/>**.
+
+`docs/` is a static website (served by GitHub Pages from the `docs/` folder of `main`) that animates recorded episodes: the kitchen from above, the two agents walking between stations, what they hold, what is on the counters and in the cookers (with burn warnings), the open orders, the score and an event log. It has play / pause, step, 1×–8× speed and a time slider, and a table of all replays to switch between policies.
 
 The page cannot run models, so the episodes are exported to JSON first:
 
