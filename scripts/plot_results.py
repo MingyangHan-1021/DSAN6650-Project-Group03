@@ -57,6 +57,19 @@ METRICS = {   # column -> (title, higher is better)
     "burnt": ("Burnt cookers", False),
     "wasted": ("Wasted items", False),
 }
+YLABELS = {   # y-axis label with units for each bar panel
+    "orders_completed": "orders per episode",
+    "orders_expired": "orders per episode",
+    "total_reward": "shaped reward per episode",
+    "revenue": "revenue per episode (menu price units)",
+    "avg_tip_rate": "tip rate (% of price)",
+    "avg_completion_time": "steps per order",
+    "handoffs": "handoffs per episode",
+    "conflicts": "conflicts per episode",
+    "burnt": "burnt cookers per episode",
+    "wasted": "items per episode",
+    "idle_steps": "idle steps per agent per episode",
+}
 SMOOTH = 5   # validation points averaged in the learning curves
 JOBS = ["take", "chop", "fry", "cooker_add", "cooker_collect", "take_plate",
         "plate_from_counter", "wash", "deliver"]
@@ -64,12 +77,12 @@ JOBS = ["take", "chop", "fry", "cooker_add", "cooker_collect", "take_plate",
 
 def style():
     plt.rcParams.update({
-        "font.size": 10, "axes.titlesize": 11, "axes.titleweight": "bold",
+        "font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "axes.titleweight": "bold",
         "axes.edgecolor": GRID, "axes.labelcolor": MUTED, "axes.titlecolor": TEXT,
         "xtick.color": MUTED, "ytick.color": MUTED, "text.color": TEXT,
         "axes.spines.top": False, "axes.spines.right": False,
         "axes.grid": True, "axes.grid.axis": "y", "grid.color": GRID, "grid.linewidth": 0.8,
-        "axes.axisbelow": True, "figure.dpi": 150, "savefig.bbox": "tight",
+        "axes.axisbelow": True, "figure.dpi": 150, "savefig.dpi": 300, "savefig.bbox": "tight",
         "legend.frameon": False,
     })
 
@@ -141,19 +154,20 @@ def bar_panel(ax, summary, config, metric, title, better):
     for xi, m, e in zip(x, means, errs):
         y = m + e + 0.03 * span if m >= 0 else m - e - 0.03 * span
         ax.text(xi, y, f"{m:.2f}", ha="center", va="bottom" if m >= 0 else "top",
-                fontsize=8, color=TEXT, clip_on=True)
+                fontsize=10, color=TEXT, clip_on=True)
     ax.set_xticks(x, [LABELS[a] for a in s["algo"]], rotation=30, ha="right")
+    ax.set_ylabel(YLABELS.get(metric, ""))
     ax.grid(axis="x", visible=False)
     arrow = "" if better is None else ("  (higher is better)" if better else "  (lower is better)")
     ax.set_title(title + arrow, loc="left")
 
 
 def plot_bars(summary, config, metrics, path, suptitle):
-    fig, axes = plt.subplots(1, len(metrics), figsize=(4.2 * len(metrics), 3.8))
+    fig, axes = plt.subplots(1, len(metrics), figsize=(4.8 * len(metrics), 4.4))
     for ax, m in zip(np.atleast_1d(axes), metrics):
         title, better = METRICS.get(m, ("Idle steps per agent", False))
         bar_panel(ax, summary, config, m, title, better)
-    fig.suptitle(suptitle, x=0.01, ha="left", fontsize=13, fontweight="bold")
+    fig.suptitle(suptitle, x=0.01, ha="left", fontsize=15, fontweight="bold")
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
@@ -162,7 +176,7 @@ def plot_bars(summary, config, metrics, path, suptitle):
 def plot_labor(df, config, path):
     """For each algorithm: how often the chef and the assistant did each job (mean per episode)."""
     algos = [a for a in ALGOS if a in set(df.loc[df["config"] == config, "algo"])]
-    fig, axes = plt.subplots(1, len(algos), figsize=(3.2 * len(algos), 3.8), sharey=True)
+    fig, axes = plt.subplots(1, len(algos), figsize=(3.6 * len(algos), 4.4), sharey=True)
     for ax, algo in zip(np.atleast_1d(axes), algos):
         g = df[(df["config"] == config) & (df["algo"] == algo)]
         y = np.arange(len(JOBS))
@@ -177,9 +191,14 @@ def plot_labor(df, config, path):
         ax.grid(axis="y", visible=False)
         ax.grid(axis="x", visible=True)
         ax.set_title(LABELS[algo], loc="left")
-        ax.set_xlabel("times per episode")
-    np.atleast_1d(axes)[0].legend(loc="lower right", fontsize=8)
-    fig.suptitle(f"Division of labor ({config})", x=0.01, ha="left", fontsize=13, fontweight="bold")
+        ax.set_xlabel("actions per episode")
+    np.atleast_1d(axes)[0].set_ylabel("job")
+    np.atleast_1d(axes)[0].legend(loc="lower right", bbox_to_anchor=(1.0, 1.08), ncol=2,
+                                  fontsize=10)
+    fig.legend(*np.atleast_1d(axes)[0].get_legend_handles_labels(), loc="upper right",
+               ncol=2, fontsize=11)
+    np.atleast_1d(axes)[0].get_legend().remove()
+    fig.suptitle(f"Division of labor ({config})", x=0.01, ha="left", fontsize=15, fontweight="bold")
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
@@ -189,7 +208,7 @@ def plot_learning(config, path) -> bool:
     files = glob.glob(os.path.join(CURVE_DIR, f"*_{config}_seed*.csv"))
     if not files:
         return False
-    fig, ax = plt.subplots(figsize=(7, 4))
+    fig, ax = plt.subplots(figsize=(8, 4.6))
     for algo in ALGOS:
         runs = [pd.read_csv(f) for f in sorted(files)
                 if os.path.basename(f).startswith(f"{algo}_{config}_seed")]
@@ -208,15 +227,13 @@ def plot_learning(config, path) -> bool:
         if len(runs) > 1:
             ax.fill_between(steps, vals.min(0), vals.max(0), color=COLORS[algo], alpha=0.18,
                             linewidth=0)
-        ax.annotate(LABELS[algo], (steps[-1], mean[-1]), xytext=(4, 0),
-                    textcoords="offset points", va="center", fontsize=8, color=TEXT)
-    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1e6:.1f}M"))
-    ax.set_xlabel("environment steps")
-    ax.set_ylabel("orders completed (validation)")
-    ax.set_title(f"Learning curves ({config}): mean over train seeds, band = min–max, "
-                 f"rolling mean of {SMOOTH} validations",
-                 loc="left")
-    ax.legend(loc="upper left", fontsize=8)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1e6:.1f}"))
+    ax.set_xlabel("environment steps (millions)")
+    ax.set_ylabel("orders completed per episode\n(validation seeds)")
+    ax.set_title(f"Learning curves ({config})", loc="left", pad=24)
+    ax.text(0, 1.0, f"Line = mean over train seeds, band = min–max, rolling mean of {SMOOTH} validations",
+            transform=ax.transAxes, fontsize=10, color=MUTED, va="bottom")
+    ax.legend(loc="upper left", fontsize=10)
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
