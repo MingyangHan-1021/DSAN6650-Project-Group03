@@ -46,7 +46,7 @@ All metrics for all configs are in `results/csv/summary.csv`; the figures are in
 6. **Training budget matters.** With 500k steps, MaskablePPO reached 4.60 orders and Double DQN 2.65; with 2M steps, 5.60 and 4.83.
 7. **The learned policies choose a narrow menu.** On hard, IPPO never fries and relies on salads, pots and the oven; MAPPO never uses the pan, pots or oven, so it only makes salads (`results/figs/labor_hard.png`).
 
-**Limitations.** The long runs change two settings at once (steps and entropy). Hard was only trained with the multi-agent methods. All methods see the whole kitchen, so this compares training schemes under full observability. Three train seeds show the seed sensitivity but cannot characterize it.
+**Limitations.** The long runs change two settings at once (steps and entropy). Hard was only trained with the multi-agent methods. All methods see the whole kitchen, so this compares training schemes under full observability. Three train seeds show the seed sensitivity but cannot characterize it. Double DQN resets its training episodes with consecutive seeds starting from the train seed, so its first training episodes reuse the test order streams 0-19 (about 0.3% of its training episodes, during early exploration).
 
 ## Installation
 
